@@ -4,7 +4,7 @@ and circuits/binary_merkle_root.circom.
 
 Reimplements the Poseidon2 permutation, the sponge, the UHF and the binary
 Merkle root in pure Python, parsing the round constants directly out of
-circuits/poseidon2_constants.circom. Before writing anything, the
+circuits/poseidon2_constants_bn254.circom. Before writing anything, the
 permutation is self-checked against the kat0 vectors hardcoded in
 tests/poseidon2_t*.test.js. Output goes to tests/kats/*.json.
 
@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CONSTANTS_FILE = ROOT / "circuits" / "poseidon2_constants.circom"
+CONSTANTS_FILE = ROOT / "circuits" / "poseidon2_constants_bn254.circom"
 KAT_DIR = ROOT / "tests" / "kats"
 
 # BN254 scalar field
@@ -34,10 +34,10 @@ MERKLE_MAX_DEPTH = 10
 MERKLE_DEPTHS = [0, 1, 5, 10]
 
 
-# --- constant extraction from poseidon2_constants.circom ---------------------
+# --- constant extraction from poseidon2_constants_bn254.circom ---------------
 
 def extract_function_body(source, name):
-    start = source.index(f"function {name}(t)")
+    start = source.index(f"function {name}Bn254(t)")
     start = source.index("{", start)
     depth = 0
     for i in range(start, len(source)):

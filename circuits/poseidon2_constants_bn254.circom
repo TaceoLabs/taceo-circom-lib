@@ -1,14 +1,9 @@
 pragma circom 2.2.2;
 
-function amountPartialRounds(t) {
-    if (t<=4) {
-        return 56;
-    } else {
-        return 57;
-    }
-}
+// Poseidon2 parameters for the BN254 scalar field. They are loaded by
+// the Poseidon2 template in poseidon2.circom.
 
-function loadDiag(t) {
+function loadDiagBn254(t) {
      if (t == 4) {
        return
     [0x10dc6e9c006ea38b04b1e03b4bd9490c0d03f98929ca1d7fb56821fd19d3b6e7,
@@ -65,7 +60,7 @@ function loadDiag(t) {
     }
 }
 
-function loadRcFull1(t) {
+function loadRcFull1Bn254(t) {
     if (t == 2) {
         return [
             [
@@ -316,7 +311,7 @@ function loadRcFull1(t) {
     }
 }
 
-function loadRcPartial(t) {
+function loadRcPartialBn254(t) {
     if (t == 2) {
         return [
             0x0252ba5f6760bfbdfd88f67f8175e3fd6cd1c431b099b6bb2d108e7b445bb1b9,
@@ -678,7 +673,7 @@ function loadRcPartial(t) {
     }
 }
 
-function loadRcFull2(t) {
+function loadRcFull2Bn254(t) {
     if (t == 2) {
         return [
             [
