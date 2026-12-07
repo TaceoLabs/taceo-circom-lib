@@ -1,6 +1,16 @@
 pragma circom 2.2.2;
 
-include "poseidon2_constants.circom";
+include "poseidon2_constants_bn254.circom";
+include "poseidon2_constants_bls12_381.circom";
+
+// The amount of partial rounds, which is the same for BN254 and BLS12-381
+function amountPartialRounds(t) {
+    if (t<=4) {
+        return 56;
+    } else {
+        return 57;
+    }
+}
 
 template Acc(t) {
     signal input in[t];
@@ -112,8 +122,11 @@ template InternalMatMul3() {
     out[2] <== 2 * in[2] + sum;
 }
 
+// diag is the diagonal of the internal matrix (each element minus 1). It is
+// unused for t = 2 and t = 3, where the matrix is hardcoded.
 template InternalMatMulT(t) {
     signal input in[t];
+    signal input diag[t];
     signal output out[t];
 
     if (t == 2) {
@@ -121,14 +134,6 @@ template InternalMatMulT(t) {
     } else if (t == 3) {
         out <== InternalMatMul3()(in);
     } else {
-        // Load the diagonal for the inner matrix multiplication.
-        // It is the same for every round, so we could theoretically
-        // load it once and pass it as a template parameter.
-        // However, for widths t = 2 and t = 3 there is no diagonal,
-        // so we opted to call this function each round. This may add some
-        // overhead with our standard witness extension, but the graph
-        // compiler hopefully eliminates this call completely.
-        var diag[t] = loadDiag(t);
         signal acc <== Acc(t)(in);
         for (var i = 0;i<t;i++) {
             out[i] <== in[i] * diag[i] + acc;
@@ -173,6 +178,7 @@ template FullRound(t) {
 template PartialRound(t) {
     signal input in[t];
     signal input rc;
+    signal input diag[t];
     signal output out[t];
 
     // add rc to first element
@@ -183,6 +189,7 @@ template PartialRound(t) {
 
     // apply internal mds matrix
     component internalMm = InternalMatMulT(t);
+    internalMm.diag <== diag;
     internalMm.in[0] <== sbox;
     for (var i = 1;i<t;i++) {
         internalMm.in[i] <== in[i];
@@ -190,20 +197,27 @@ template PartialRound(t) {
     out <== internalMm.out;
 }
 
-template Poseidon2(t) {
+// The Poseidon2 permutation, generic over the constants of the instance,
+// which are passed as inputs:
+// * rcFull1 round constants of the first 4 full rounds
+// * rcPartial round constants of the partial rounds
+// * rcFull2 round constants of the second 4 full rounds
+// * diag diagonal of the internal matrix (each element minus 1); unused for
+//   t = 2 and t = 3
+// Use Poseidon2 (BN254) or Poseidon2Bls12381 (BLS12-381) instead of
+// instantiating this template directly.
+template Poseidon2Permutation(t) {
     // sanity check that we only have valid state sizes
     assert(t == 2 || t == 3 || t == 4 || t == 8 || t == 12 || t == 16);
 
-    signal input in[t];
-    signal output out[t];
-
-    // load amount partial rounds
     var partialRounds = amountPartialRounds(t);
 
-    // load round constants
-    var rcFull1[4][t] = loadRcFull1(t);
-    var rcPartial[partialRounds] = loadRcPartial(t);
-    var rcFull2[4][t] = loadRcFull2(t);
+    signal input in[t];
+    signal input rcFull1[4][t];
+    signal input rcPartial[partialRounds];
+    signal input rcFull2[4][t];
+    signal input diag[t];
+    signal output out[t];
 
     signal state[9+partialRounds][t];
 
@@ -217,7 +231,7 @@ template Poseidon2(t) {
 
     // Partial Rounds
     for (var i = 0;i<partialRounds;i++) {
-        state[i+5] <== PartialRound(t)(state[i+4], rcPartial[i]);
+        state[i+5] <== PartialRound(t)(state[i+4], rcPartial[i], diag);
     }
 
     // Second 4 full rounds
@@ -226,4 +240,60 @@ template Poseidon2(t) {
     }
 
     out <== state[8+partialRounds];
+}
+
+// Poseidon2 permutation over the BN254 scalar field. The circuit must be
+// compiled for this field (circom's default).
+template Poseidon2(t) {
+    // sanity check that we compile for the BN254 scalar field
+    // (-1 wraps around to p - 1)
+    assert(-1 == 21888242871839275222246405745257275088548364400416034343698204186575808495616);
+
+    signal input in[t];
+    signal output out[t];
+
+    // load amount partial rounds
+    var partialRounds = amountPartialRounds(t);
+
+    // load round constants
+    var rcFull1[4][t] = loadRcFull1Bn254(t);
+    var rcPartial[partialRounds] = loadRcPartialBn254(t);
+    var rcFull2[4][t] = loadRcFull2Bn254(t);
+
+    // load the diagonal of the internal matrix. For widths t = 2 and t = 3
+    // there is no diagonal, as the matrix is hardcoded.
+    var diag[t];
+    if (t >= 4) {
+        diag = loadDiagBn254(t);
+    }
+
+    out <== Poseidon2Permutation(t)(in, rcFull1, rcPartial, rcFull2, diag);
+}
+
+// Poseidon2 permutation over the BLS12-381 scalar field. The circuit must be
+// compiled for this field (--prime bls12381).
+template Poseidon2Bls12381(t) {
+    // sanity check that we compile for the BLS12-381 scalar field
+    // (-1 wraps around to p - 1)
+    assert(-1 == 52435875175126190479447740508185965837690552500527637822603658699938581184512);
+
+    signal input in[t];
+    signal output out[t];
+
+    // load amount partial rounds
+    var partialRounds = amountPartialRounds(t);
+
+    // load round constants
+    var rcFull1[4][t] = loadRcFull1Bls12381(t);
+    var rcPartial[partialRounds] = loadRcPartialBls12381(t);
+    var rcFull2[4][t] = loadRcFull2Bls12381(t);
+
+    // load the diagonal of the internal matrix. For widths t = 2 and t = 3
+    // there is no diagonal, as the matrix is hardcoded.
+    var diag[t];
+    if (t >= 4) {
+        diag = loadDiagBls12381(t);
+    }
+
+    out <== Poseidon2Permutation(t)(in, rcFull1, rcPartial, rcFull2, diag);
 }

@@ -26,11 +26,11 @@ component main = Compression(4, 4);
 circom your_circuit.circom --r1cs --wasm -l node_modules
 ```
 
-Within the library, circuits reference each other by bare filename (e.g. `poseidon2.circom` includes `poseidon2_constants.circom`), since circom resolves bare includes relative to the including file first. circomlib templates are referenced by package-qualified path (e.g. `circomlib/circuits/bitify.circom`), which is why circomlib must be installed for the `-l node_modules` root to resolve them.
+Within the library, circuits reference each other by bare filename (e.g. `poseidon2.circom` includes `poseidon2_constants_bn254.circom`), since circom resolves bare includes relative to the including file first. circomlib templates are referenced by package-qualified path (e.g. `circomlib/circuits/bitify.circom`), which is why circomlib must be installed for the `-l node_modules` root to resolve them.
 
 ## Circuits
 
-- `poseidon2.circom`: Poseidon2 permutation over the BN254 scalar field for state sizes t ∈ {2, 3, 4, 8, 12, 16}
+- `poseidon2.circom`: Poseidon2 permutation for state sizes t ∈ {2, 3, 4, 8, 12, 16}: `Poseidon2` over the BN254 scalar field and `Poseidon2Bls12381` over the BLS12-381 scalar field (see [Fields](#fields))
 - `compression.circom`: public input compression via [hybrid compression](https://eprint.iacr.org/2025/1500): a Poseidon2-based sponge (`Poseidon2Sponge`, with the domain separator as a runtime signal), a universal hash function (`UHF`), and `Compression` combining both with a [SAFE](https://eprint.iacr.org/2023/522)-style domain separator derived at compile time from the sponge instance. `Poseidon2SpongeWithPrecomputation` and `CompressionWithPrecomputation` provide equivalent TACEO MPC-precomputation variants
 - `mpc.circom`: public entry point for the MPC compiler intrinsics in `precomputations.circom` and `reveal.circom`
 - `precomputations.circom`: `TACEO_PRECOMPUTATION_*` wrappers around Poseidon2 and circomlib primitives (`Num2Bits`, `IsZero`, `AliasCheck`), for MPC-proving
@@ -40,6 +40,18 @@ Within the library, circuits reference each other by bare filename (e.g. `poseid
 - `binary_merkle_root.circom`: binary Merkle root from a membership proof (adapted from [zk-kit](https://github.com/zk-kit/zk-kit.circom), using Poseidon2 in compression mode), with dynamic depth up to `MAX_DEPTH` and enforcement that path bits (`indexBits`) beyond the depth are zero. There is no domain separation between tree layers; domain-separate leaves before passing them in (see the note in the circuit)
 
 The `poseidon2`, `eddsa_poseidon2`, and `babyjubjub` circuits are pulled from the audited repository for [TACEO:OPRF](https://github.com/TaceoLabs/oprf-circom/).
+
+### Fields
+
+`poseidon2.circom` provides one template per field: `Poseidon2(t)` for the BN254 scalar field (circom's default) and `Poseidon2Bls12381(t)` for the BLS12-381 scalar field. Both share the same permutation and only differ in the constants they load. A circuit using `Poseidon2Bls12381` must be compiled for BLS12-381:
+
+```bash
+circom your_circuit.circom --r1cs --wasm -l node_modules --prime bls12381
+```
+
+Each template asserts at compile time that the circuit is compiled for its field, so using one with the wrong `--prime` fails instead of silently producing a different permutation. The BLS12-381 parameters are identical to the ones of the Rust [`poseidon2`](https://github.com/TaceoLabs/eddsa-babyjubjub/tree/main/poseidon2) crate.
+
+All other circuits of this library (`compression.circom`, `precomputations.circom`, `binary_merkle_root.circom`, `eddsa_poseidon2.circom`, ...) use `Poseidon2` and are therefore BN254-only.
 
 ### MPC-proving
 
