@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.10.0](https://github.com/TaceoLabs/taceo-circom-lib/compare/v0.9.0...v0.10.0) (2026-12-11)
+
+
+### ⛰️ Features
+
+* add BLS12-381 instances of Poseidon2 ([841e822](https://github.com/TaceoLabs/taceo-circom-lib/commit/841e822274d8add18862a2dad2b8c1b11a989c6c))
+* add BLS12-381 variants of compression and the Poseidon2 precomputation ([ef9e84f](https://github.com/TaceoLabs/taceo-circom-lib/commit/ef9e84f6b5dc9aa8bb2942f5ec194e4e355efe50))
+* add field-generic AliasCheck, Num2Bits_strict, Bits2Num_strict, CompConstant and Sign ([a005899](https://github.com/TaceoLabs/taceo-circom-lib/commit/a0058996a0672e6836bc93e2efe5c793d4012720))
+
+
+### 🐛 Bug Fixes
+
+* reject a ct wider than n bits in FieldGtConstant and FieldLeqConstant ([8de15a0](https://github.com/TaceoLabs/taceo-circom-lib/commit/8de15a0cbc9f48903dc6b7906c9a8ded3d9c4ce6))
+
+
+### 📚 Documentation
+
+* generate CHANGELOG.md ([c959f76](https://github.com/TaceoLabs/taceo-circom-lib/commit/c959f767e2e5e7641697863bd2431eaf4bada5f2))
+
+
+### 🧪 Testing
+
+* cover the sponge's absorption boundaries over both fields ([31f8772](https://github.com/TaceoLabs/taceo-circom-lib/commit/31f877288ab488bfb14e9c0ab35119b184740cb2))
+
 ## [0.9.0](https://github.com/TaceoLabs/taceo-circom-lib/compare/v0.8.0...v0.9.0) (2026-08-28)
 
 
