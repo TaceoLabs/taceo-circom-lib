@@ -35,6 +35,7 @@ Within the library, circuits reference each other by bare filename (e.g. `poseid
 - `mpc.circom`: public entry point for the MPC compiler intrinsics in `precomputations.circom` and `reveal.circom`
 - `precomputations.circom`: `TACEO_PRECOMPUTATION_*` wrappers around Poseidon2 and circomlib primitives (`Num2Bits`, `IsZero`, `AliasCheck`), for MPC-proving
 - `reveal.circom`: `TACEO_REVEAL`, an explicit declassification operation for MPC-proving
+- `field_bitify.circom`: `FieldAliasCheck`, `FieldNum2Bits_strict`, `FieldBits2Num_strict`, `FieldCompConstant` and `FieldSign`, field-generic replacements for circomlib's templates, which hardcode BN254's 254 bits
 - `babyjubjub.circom`: BabyJubJub curve operations (curve/subgroup checks, scalar multiplication, ...)
 - `eddsa_poseidon2.circom`: EdDSA signature verification using Poseidon2
 - `binary_merkle_root.circom`: binary Merkle root from a membership proof (adapted from [zk-kit](https://github.com/zk-kit/zk-kit.circom), using Poseidon2 in compression mode), with dynamic depth up to `MAX_DEPTH` and enforcement that path bits (`indexBits`) beyond the depth are zero. There is no domain separation between tree layers; domain-separate leaves before passing them in (see the note in the circuit)
