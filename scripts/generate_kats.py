@@ -9,7 +9,8 @@ circuits/poseidon2_constants_bls12_381.circom. Before writing anything, the
 permutation is self-checked against the kat0 vectors hardcoded in
 tests/poseidon2_t*.test.js and tests/poseidon2_bls12_381.test.js. Output goes
 to tests/kats/*.json; the BLS12-381 compression vectors go to
-compression_bls12_381_t*.json.
+compression_bls12_381_t*.json, and the absorption-boundary vectors for both
+fields to compression_boundaries_*.json.
 
 Usage: python3 scripts/generate_kats.py
 """
@@ -33,6 +34,7 @@ STATE_SIZES = [2, 3, 4, 8, 12, 16]
 KATS_PER_FILE = 2
 SEED = 0x7ACE0
 SEED_BLS = 0xB1512381
+SEED_BOUNDARIES = 0xB0DA7E
 # Domain separator used by the historical poseidon2_sponge_t* KATs.
 DS = 1
 UHF_N = 4
@@ -370,6 +372,37 @@ def main():
                 }
             )
         files[f"compression_bls12_381_t{t}.json"] = comp_kats
+
+    # Absorption boundaries: input lengths 1, T - 1, 2(T - 1) and 2(T - 1) + 1
+    # (prefixes of one input), the sponge with a random runtime domain
+    # separator, and Compression.
+    boundary_rng = random.Random(SEED_BOUNDARIES)
+    for name, p, cs in [("bn254", P, consts), ("bls12_381", P_BLS, consts_bls)]:
+        kats = []
+        for t in STATE_SIZES:
+            lengths = [1, t - 1, 2 * (t - 1), 2 * (t - 1) + 1]
+            inputs = [boundary_rng.randrange(p) for _ in range(2 * t - 1)]
+            ds = [boundary_rng.randrange(p) for _ in lengths]
+            alpha = boundary_rng.randrange(p)
+            betas = [poseidon2_sponge(inputs[:n], t, compression_ds(n), cs[t]) for n in lengths]
+            kats.append(
+                {
+                    "t": t,
+                    "lengths": lengths,
+                    "in": [hexstr(x) for x in inputs],
+                    "ds": [hexstr(x) for x in ds],
+                    "alpha": hexstr(alpha),
+                    "sponge": [
+                        hexstr(poseidon2_sponge(inputs[:n], t, d, cs[t]))
+                        for n, d in zip(lengths, ds)
+                    ],
+                    "beta": [hexstr(b) for b in betas],
+                    "gamma": [
+                        hexstr(uhf(alpha, b, inputs[:n], p)) for n, b in zip(lengths, betas)
+                    ],
+                }
+            )
+        files[f"compression_boundaries_{name}.json"] = kats
 
     for name, kats in files.items():
         (KAT_DIR / name).write_text(json.dumps(kats, indent=2) + "\n")
