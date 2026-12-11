@@ -119,6 +119,8 @@ template FieldBlockDeviation(n, ct) {
 // Constrains in <= ct by L in [0, 2^K), K the bit length of neg. For in > ct,
 // L is in [-pos, -1], i.e. at least p - pos >= 2^K. in must be bits.
 template FieldLeqConstant(n, ct) {
+    assert((ct >> n) == 0);
+
     var K = blockBoundBits(n, ct, 1);
     var posBits = blockBoundBits(n, ct, 0);
     // 2^K + pos <= p; the bounds have at most about 0.7 n bits.
@@ -134,6 +136,8 @@ template FieldLeqConstant(n, ct) {
 // in [0, 2^(K + 1)) and its bit K is set iff L < 0. Shortcuts: 0 if ct is all
 // ones, the top bit of in if only ct's top bit is zero. in must be bits.
 template FieldGtConstant(n, ct) {
+    assert((ct >> n) == 0);
+
     var K = blockBoundBits(n, ct, 0);
     var negBits = blockBoundBits(n, ct, 1);
     if (negBits > K) {
