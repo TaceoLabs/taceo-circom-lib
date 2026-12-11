@@ -91,3 +91,43 @@ describe("Compression BLS12-381 kats", function () {
     });
   }
 });
+
+// Absorption boundaries, both fields, with runtime domain separators.
+for (const [field, prime] of [["bn254", "bn128"], ["bls12_381", "bls12381"]]) {
+  describe(`Compression and Poseidon2Sponge boundaries over ${field}`, function () {
+    this.timeout(60000);
+
+    const kats = require(`./kats/compression_boundaries_${field}.json`);
+    for (const kat of kats) {
+      it(`t=${kat.t}, lengths ${kat.lengths.join(", ")}`, async () => {
+        const circuit = await wasm(
+          path.join(__dirname, `circuits/compression_boundaries_${field}_t${kat.t}_test.circom`),
+          {
+            include: [
+              path.join(__dirname, "../circuits"),
+              path.join(__dirname, "../node_modules"),
+            ],
+            prime,
+          },
+        );
+        await circuit.loadConstraints();
+        const witness = await circuit.calculateWitness(
+          { in: kat.in.map(BigInt), ds: kat.ds.map(BigInt), alpha: BigInt(kat.alpha) },
+          true,
+        );
+        const sponge = kat.sponge.map(BigInt);
+        const beta = kat.beta.map(BigInt);
+        const gamma = kat.gamma.map(BigInt);
+        await circuit.assertOut(witness, {
+          sponge,
+          spongeWithPrecomputation: sponge,
+          beta,
+          gamma,
+          betaWithPrecomputation: beta,
+          gammaWithPrecomputation: gamma,
+        });
+        await circuit.checkConstraints(witness);
+      });
+    }
+  });
+}
