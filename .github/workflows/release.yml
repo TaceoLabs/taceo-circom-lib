@@ -1,0 +1,64 @@
+name: Release
+
+permissions: {}
+
+on:
+  push:
+    branches:
+      - main
+  # Created by the release-please job with an app token, which (unlike GITHUB_TOKEN)
+  # triggers this workflow. Publishing from this event makes GITHUB_SHA, and so the npm
+  # provenance, the tagged commit.
+  release:
+    types: [published]
+
+jobs:
+  release-please:
+    name: Release PR and GitHub Release
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'push' && github.repository_owner == 'TaceoLabs' }}
+    permissions:
+      contents: read
+    concurrency:
+      group: release-please
+      cancel-in-progress: false
+    steps:
+      # PRs and tags created with an app token trigger other workflows (CI on the
+      # release PR), which the default GITHUB_TOKEN does not.
+      - name: Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_PLZ_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_PLZ_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - id: release
+        uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  publish:
+    name: Publish to npm
+    if: ${{ github.event_name == 'release' && github.repository_owner == 'TaceoLabs' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing (OIDC)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          # trusted publishing needs npm >= 11.5.1, which ships with node 24
+          node-version: 24
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      - uses: ./.github/actions/setup-circom
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: npm publish --access public --provenance
