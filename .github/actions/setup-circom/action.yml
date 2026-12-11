@@ -1,0 +1,18 @@
+name: Setup circom
+description: Download a pinned circom release, verify its SHA-256 and put it on the PATH
+
+runs:
+  using: composite
+  steps:
+    - name: Install circom
+      shell: bash
+      run: |
+        set -euo pipefail
+        VERSION=2.2.3
+        SHA256=85342c7ff332d948df7c0c50ecf201e6129349aef550ce873f3c811b79fe53a3
+        curl -fsSL -o "${RUNNER_TEMP}/circom" "https://github.com/iden3/circom/releases/download/v${VERSION}/circom-linux-amd64"
+        echo "${SHA256}  ${RUNNER_TEMP}/circom" | sha256sum -c -
+        chmod +x "${RUNNER_TEMP}/circom"
+        mkdir -p "$HOME/.local/bin"
+        mv "${RUNNER_TEMP}/circom" "$HOME/.local/bin/circom"
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"

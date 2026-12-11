@@ -1,0 +1,25 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "dbeaf2bb316c9a94ba5ab78affaa64cc70af5c17",
+  "include-component-in-tag": false,
+  "bump-minor-pre-major": true,
+  "changelog-sections": [
+    { "type": "feat", "section": "⛰️ Features" },
+    { "type": "fix", "section": "🐛 Bug Fixes" },
+    { "type": "refactor", "section": "🚜 Refactor" },
+    { "type": "build", "section": "🏗️ Build" },
+    { "type": "docs", "section": "📚 Documentation" },
+    { "type": "perf", "section": "⚡ Performance" },
+    { "type": "style", "section": "🎨 Styling" },
+    { "type": "test", "section": "🧪 Testing" },
+    { "type": "revert", "section": "◀️ Revert" },
+    { "type": "chore", "section": "Miscellaneous", "hidden": true },
+    { "type": "ci", "section": "Continuous Integration", "hidden": true }
+  ],
+  "packages": {
+    ".": {
+      "release-type": "node",
+      "package-name": "@taceo/circom-lib"
+    }
+  }
+}
