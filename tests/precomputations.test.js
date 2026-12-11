@@ -28,6 +28,25 @@ describe("Precomputations wiring", function () {
     });
   });
 
+  describe("TACEO_PRECOMPUTATION_Poseidon2Bls12381", function () {
+    it("wires to Poseidon2Bls12381 (t=3 kat0)", async () => {
+      const circuit = await wasm(
+        path.join(__dirname, "circuits/precomputation_poseidon2_bls12_381_test.circom"),
+        { include: INCLUDE, prime: "bls12381" },
+      );
+      const witness = await circuit.calculateWitness({ in: [0, 1, 2] }, true);
+      // tests/poseidon2_bls12_381.test.js, t=3
+      await circuit.assertOut(witness, {
+        out: [
+          0x1b152349b1950b6a8ca75ee4407b6e26ca5cca5650534e56ef3fd45761fbf5f0n,
+          0x4c5793c87d51bdc2c08a32108437dc0000bd0275868f09ebc5f36919af5b3891n,
+          0x1fc8ed171e67902ca49863159fe5ba6325318843d13976143b8125f08b50dc6bn,
+        ],
+      });
+      await circuit.checkConstraints(witness);
+    });
+  });
+
   describe("TACEO_PRECOMPUTATION_Num2Bits", function () {
     it("wires to Num2Bits", async () => {
       const circuit = await wasm(

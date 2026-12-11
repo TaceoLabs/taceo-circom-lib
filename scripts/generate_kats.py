@@ -4,9 +4,12 @@ and circuits/binary_merkle_root.circom.
 
 Reimplements the Poseidon2 permutation, the sponge, the UHF and the binary
 Merkle root in pure Python, parsing the round constants directly out of
-circuits/poseidon2_constants_bn254.circom. Before writing anything, the
+circuits/poseidon2_constants_bn254.circom and
+circuits/poseidon2_constants_bls12_381.circom. Before writing anything, the
 permutation is self-checked against the kat0 vectors hardcoded in
-tests/poseidon2_t*.test.js. Output goes to tests/kats/*.json.
+tests/poseidon2_t*.test.js and tests/poseidon2_bls12_381.test.js. Output goes
+to tests/kats/*.json; the BLS12-381 compression vectors go to
+compression_bls12_381_t*.json.
 
 Usage: python3 scripts/generate_kats.py
 """
@@ -18,15 +21,18 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CONSTANTS_FILE = ROOT / "circuits" / "poseidon2_constants_bn254.circom"
+CONSTANTS_DIR = ROOT / "circuits"
 KAT_DIR = ROOT / "tests" / "kats"
 
 # BN254 scalar field
 P = 21888242871839275222246405745257275088548364400416034343698204186575808495617
+# BLS12-381 scalar field
+P_BLS = 52435875175126190479447740508185965837690552500527637822603658699938581184513
 
 STATE_SIZES = [2, 3, 4, 8, 12, 16]
 KATS_PER_FILE = 2
 SEED = 0x7ACE0
+SEED_BLS = 0xB1512381
 # Domain separator used by the historical poseidon2_sponge_t* KATs.
 DS = 1
 UHF_N = 4
@@ -34,10 +40,10 @@ MERKLE_MAX_DEPTH = 10
 MERKLE_DEPTHS = [0, 1, 5, 10]
 
 
-# --- constant extraction from poseidon2_constants_bn254.circom ---------------
+# --- constant extraction from poseidon2_constants_*.circom ---------------------
 
 def extract_function_body(source, name):
-    start = source.index(f"function {name}Bn254(t)")
+    start = source.index(f"function {name}(t)")
     start = source.index("{", start)
     depth = 0
     for i in range(start, len(source)):
@@ -75,15 +81,18 @@ def extract_branches(body):
     return branches
 
 
-def load_constants():
-    source = CONSTANTS_FILE.read_text()
+def load_constants(p, file, suffix):
+    """Constants of the Poseidon2 instance over the prime p, from the
+    load*<suffix>(t) functions in circuits/<file>."""
+    source = (CONSTANTS_DIR / file).read_text()
     consts = {}
-    diag = extract_branches(extract_function_body(source, "loadDiag"))
-    full1 = extract_branches(extract_function_body(source, "loadRcFull1"))
-    partial = extract_branches(extract_function_body(source, "loadRcPartial"))
-    full2 = extract_branches(extract_function_body(source, "loadRcFull2"))
+    diag = extract_branches(extract_function_body(source, f"loadDiag{suffix}"))
+    full1 = extract_branches(extract_function_body(source, f"loadRcFull1{suffix}"))
+    partial = extract_branches(extract_function_body(source, f"loadRcPartial{suffix}"))
+    full2 = extract_branches(extract_function_body(source, f"loadRcFull2{suffix}"))
     for t in STATE_SIZES:
         consts[t] = {
+            "p": p,
             "diag": diag.get(t),  # None for t=2,3 (no diagonal needed)
             "rc_full1": [full1[t][i * t : (i + 1) * t] for i in range(4)],
             "rc_partial": partial[t],
@@ -96,7 +105,7 @@ def load_constants():
 
 # --- Poseidon2 permutation (mirrors circuits/poseidon2.circom) ----------------
 
-def matmul_m4(s):
+def matmul_m4(s, P):
     a, b, c, d = s
     t0 = a + b
     t1 = c + d
@@ -107,19 +116,19 @@ def matmul_m4(s):
     return [(t3 + t5) % P, t5 % P, (t2 + t4) % P, t4 % P]
 
 
-def external_matmul(state):
+def external_matmul(state, P):
     t = len(state)
     if t in (2, 3):
         s = sum(state) % P
         return [(x + s) % P for x in state]
     if t == 4:
-        return matmul_m4(state)
-    blocks = [matmul_m4(state[i * 4 : (i + 1) * 4]) for i in range(t // 4)]
+        return matmul_m4(state, P)
+    blocks = [matmul_m4(state[i * 4 : (i + 1) * 4], P) for i in range(t // 4)]
     acc = [sum(b[j] for b in blocks) % P for j in range(4)]
     return [(blocks[i][j] + acc[j]) % P for i in range(t // 4) for j in range(4)]
 
 
-def internal_matmul(state, diag):
+def internal_matmul(state, diag, P):
     t = len(state)
     s = sum(state) % P
     if t == 2:
@@ -129,20 +138,21 @@ def internal_matmul(state, diag):
     return [(x * d + s) % P for x, d in zip(state, diag)]
 
 
-def sbox(x):
+def sbox(x, P):
     return pow(x, 5, P)
 
 
 def poseidon2(state, consts):
-    state = external_matmul(state)
+    P = consts["p"]
+    state = external_matmul(state, P)
     for rc in consts["rc_full1"]:
-        state = external_matmul([sbox((x + c) % P) for x, c in zip(state, rc)])
+        state = external_matmul([sbox((x + c) % P, P) for x, c in zip(state, rc)], P)
     for rc in consts["rc_partial"]:
         state = internal_matmul(
-            [sbox((state[0] + rc) % P)] + state[1:], consts["diag"]
+            [sbox((state[0] + rc) % P, P)] + state[1:], consts["diag"], P
         )
     for rc in consts["rc_full2"]:
-        state = external_matmul([sbox((x + c) % P) for x, c in zip(state, rc)])
+        state = external_matmul([sbox((x + c) % P, P) for x, c in zip(state, rc)], P)
     return state
 
 
@@ -158,6 +168,7 @@ def compression_ds(n):
 
 
 def poseidon2_sponge(inputs, t, ds, consts):
+    P = consts["p"]
     state = [0] * (t - 1) + [ds % P]
     n = len(inputs)
     permutations = (n + t - 2) // (t - 1)
@@ -175,7 +186,7 @@ def poseidon2_sponge(inputs, t, ds, consts):
 
 def merkle_node(left, right, consts):
     """Poseidon2 t=2 in compression mode: perm([left, right])[0] + left."""
-    return (poseidon2([left, right], consts)[0] + left) % P
+    return (poseidon2([left, right], consts)[0] + left) % consts["p"]
 
 
 def merkle_root(leaf, index_bits, hash_path, depth, consts):
@@ -188,7 +199,7 @@ def merkle_root(leaf, index_bits, hash_path, depth, consts):
     return node
 
 
-def uhf(alpha, beta, x):
+def uhf(alpha, beta, x, P=P):
     seed = (alpha + beta) % P
     acc = 0
     for xi in reversed(x[1:]):
@@ -216,12 +227,31 @@ PERMUTATION_KAT0_OUT_LAST = {
 }
 
 
-def self_check(consts):
+# The same for BLS12-381, from tests/poseidon2_bls12_381.test.js.
+BLS_PERMUTATION_KAT0_OUT0 = {
+    2: 0x73C46DD530E248A87B61D19E67FA1B4ED30FC3D09F16531FE189FB945A15CE4E,
+    3: 0x1B152349B1950B6A8CA75EE4407B6E26CA5CCA5650534E56EF3FD45761FBF5F0,
+    4: 0x28FF6C4EDF9768C08AE26290487E93449CC8BC155FC2FAD92A344ADCEB3ADA6D,
+    8: 0x638A70E5A395C4473B2545D6CBB088D46587DDC9E1B2CFF26D283D7C5557FD44,
+    12: 0x41BA1052B61408439C36739482B794B21AFE4CD9B8602D5B199300F5A47A75A7,
+    16: 0x463F84707D0CF95635B0D4052E1FCCD7EE18F9F4486B45D4DC16B4F58B5A55C8,
+}
+BLS_PERMUTATION_KAT0_OUT_LAST = {
+    2: 0x1F0E305EE21C9366D5793B80251405032A3FEE32B9DD0B5F4578262891B043B4,
+    3: 0x1FC8ED171E67902CA49863159FE5BA6325318843D13976143B8125F08B50DC6B,
+    4: 0x07CFB49540EE456CCE38B8A7D1A930A57FFC6660737F6589EF184C5E15334E36,
+    8: 0x31C246341BA23ED834987FA8494C7118A83CA625186525227758D7EE89421A48,
+    12: 0x5F7E7D1DFA5F7A8479A1B3695A5E8E58445890392BA0241959B2A432F306161F,
+    16: 0x0FC01EB625E9BD3054B607501E88C91287B7843456B4F47032B7F4B928601D96,
+}
+
+
+def self_check(consts, out0, out_last, name):
     for t in STATE_SIZES:
         out = poseidon2(list(range(t)), consts[t])
-        if out[0] != PERMUTATION_KAT0_OUT0[t] or out[-1] != PERMUTATION_KAT0_OUT_LAST[t]:
-            sys.exit(f"self-check FAILED for Poseidon2 t={t}")
-    print(f"self-check passed for Poseidon2 t={STATE_SIZES}")
+        if out[0] != out0[t] or out[-1] != out_last[t]:
+            sys.exit(f"self-check FAILED for Poseidon2 {name} t={t}")
+    print(f"self-check passed for Poseidon2 {name} t={STATE_SIZES}")
 
 
 # --- KAT generation ------------------------------------------------------------
@@ -231,8 +261,10 @@ def hexstr(x):
 
 
 def main():
-    consts = load_constants()
-    self_check(consts)
+    consts = load_constants(P, "poseidon2_constants_bn254.circom", "Bn254")
+    self_check(consts, PERMUTATION_KAT0_OUT0, PERMUTATION_KAT0_OUT_LAST, "BN254")
+    consts_bls = load_constants(P_BLS, "poseidon2_constants_bls12_381.circom", "Bls12381")
+    self_check(consts_bls, BLS_PERMUTATION_KAT0_OUT0, BLS_PERMUTATION_KAT0_OUT_LAST, "BLS12-381")
 
     # The retained corpora were committed from two historical generator
     # layouts. Keep both streams so regenerating KATs remains byte-stable.
@@ -319,6 +351,25 @@ def main():
         for _ in range(KATS_PER_FILE):
             merkle_kats.append(merkle_kat(depth))
     files["binary_merkle_root.json"] = merkle_kats
+
+    # BLS12-381 compression vectors, from their own stream.
+    bls_rng = random.Random(SEED_BLS)
+    for t in STATE_SIZES:
+        n = t  # 2 permutations, final block partially filled
+        comp_kats = []
+        for _ in range(KATS_PER_FILE):
+            q = [bls_rng.randrange(P_BLS) for _ in range(n)]
+            alpha = bls_rng.randrange(P_BLS)
+            beta = poseidon2_sponge(q, t, compression_ds(n), consts_bls[t])
+            comp_kats.append(
+                {
+                    "q": [hexstr(x) for x in q],
+                    "alpha": hexstr(alpha),
+                    "beta": hexstr(beta),
+                    "gamma": hexstr(uhf(alpha, beta, q, P_BLS)),
+                }
+            )
+        files[f"compression_bls12_381_t{t}.json"] = comp_kats
 
     for name, kats in files.items():
         (KAT_DIR / name).write_text(json.dumps(kats, indent=2) + "\n")
