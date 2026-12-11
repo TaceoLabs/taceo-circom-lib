@@ -82,6 +82,25 @@ describe("FieldLeqConstant and FieldGtConstant", function () {
   });
 });
 
+// 11 and 15 take FieldGtConstant's shortcuts for 3 bits, 13 does not.
+describe("FieldLeqConstant and FieldGtConstant with a ct wider than n bits", function () {
+  this.timeout(600000);
+
+  it("do not compile", async () => {
+    for (const t of ["FieldLeqConstant", "FieldGtConstant"]) {
+      for (const ct of [8n, 11n, 13n, 15n]) {
+        let failed = false;
+        try {
+          await compile(t, "bn128", [3, ct]);
+        } catch {
+          failed = true;
+        }
+        expect(failed, `${t}(3, ${ct})`).to.equal(true);
+      }
+    }
+  });
+});
+
 // A bottom block of ones in ct is free.
 describe("FieldLeqConstant and FieldGtConstant trailing ones", function () {
   this.timeout(600000);
