@@ -40,7 +40,7 @@ template Compression(N, T) {
     signal output beta;
     signal output gamma;
 
-    component compression = CompressionInternal(N, T, 0);
+    component compression = CompressionInternal(N, T, 0, 0);
     compression.q <== q;
     compression.alpha <== alpha;
     beta <== compression.beta;
@@ -56,14 +56,43 @@ template CompressionWithPrecomputation(N, T) {
     signal output beta;
     signal output gamma;
 
-    component compression = CompressionInternal(N, T, 1);
+    component compression = CompressionInternal(N, T, 1, 0);
     compression.q <== q;
     compression.alpha <== alpha;
     beta <== compression.beta;
     gamma <== compression.gamma;
 }
 
-template CompressionInternal(N, T, PRECOMPUTATION) {
+/// `Compression` over BLS12-381 (--prime bls12381).
+template CompressionBls12381(N, T) {
+    signal input q[N];
+    signal input alpha;
+    signal output beta;
+    signal output gamma;
+
+    component compression = CompressionInternal(N, T, 0, 1);
+    compression.q <== q;
+    compression.alpha <== alpha;
+    beta <== compression.beta;
+    gamma <== compression.gamma;
+}
+
+/// Precomputation-enabled variant of `CompressionBls12381`.
+template CompressionBls12381WithPrecomputation(N, T) {
+    signal input q[N];
+    signal input alpha;
+    signal output beta;
+    signal output gamma;
+
+    component compression = CompressionInternal(N, T, 1, 1);
+    compression.q <== q;
+    compression.alpha <== alpha;
+    beta <== compression.beta;
+    gamma <== compression.gamma;
+}
+
+/// * BLS12_381 1 for Poseidon2Bls12381, 0 for Poseidon2 (BN254)
+template CompressionInternal(N, T, PRECOMPUTATION, BLS12_381) {
     signal input q[N];
     signal input alpha;
     signal output beta;
@@ -72,6 +101,7 @@ template CompressionInternal(N, T, PRECOMPUTATION) {
     assert(N > 0 && N < 2147483648); // N must fit the 31-bit IO length field
     assert(T >= 2 && T <= 16);
     assert(PRECOMPUTATION <= 1);
+    assert(BLS12_381 <= 1);
 
     // Domain separator for the sponge, derived following the SAFE framework
     // (https://eprint.iacr.org/2023/522): the sponge's IO pattern - one
@@ -84,19 +114,15 @@ template CompressionInternal(N, T, PRECOMPUTATION) {
     // interpreted as a big-endian integer. SAFE hashes this string with
     // SHA3-256 and truncates the digest to 128 bits before placing it in the
     // capacity; we skip the hash and pack the bytes directly instead, which is
-    // fine here: at 22 bytes (176 bits) the string fits into a single BN254
-    // field element, so the packing is injective and the capacity IV commits
-    // to N and the protocol just as SAFE's truncated tag would. The state
+    // fine here: at 22 bytes (176 bits) the string fits into a single field
+    // element, so the packing is injective and the capacity IV commits to N
+    // and the protocol just as SAFE's truncated tag would. The state
     // size T is not encoded, since different T already give different
     // permutations and thus unrelated hashes.
     var suffix = 0x323032352F313530302B506F7332; // "2025/1500+Pos2"
     var DS = ((2147483648 + N) * 4294967296 + 1) * (256 ** 14) + suffix;
 
-    if (PRECOMPUTATION == 1) {
-        beta <== Poseidon2SpongeWithPrecomputation(N, T)(q, DS);
-    } else {
-        beta <== Poseidon2Sponge(N, T)(q, DS);
-    }
+    beta <== Poseidon2SpongeInternal(N, T, PRECOMPUTATION, BLS12_381)(q, DS);
     gamma <== UHF(N)(alpha, beta, q);
 }
 
@@ -131,7 +157,7 @@ template Poseidon2Sponge(N, T) {
     signal input ds;
     signal output out;
 
-    out <== Poseidon2SpongeInternal(N, T, 0)(in, ds);
+    out <== Poseidon2SpongeInternal(N, T, 0, 0)(in, ds);
 }
 
 /// Precomputation-enabled variant of `Poseidon2Sponge`. Its interface and output
@@ -142,10 +168,29 @@ template Poseidon2SpongeWithPrecomputation(N, T) {
     signal input ds;
     signal output out;
 
-    out <== Poseidon2SpongeInternal(N, T, 1)(in, ds);
+    out <== Poseidon2SpongeInternal(N, T, 1, 0)(in, ds);
 }
 
-template Poseidon2SpongeInternal(N, T, PRECOMPUTATION) {
+/// `Poseidon2Sponge` over BLS12-381 (--prime bls12381).
+template Poseidon2SpongeBls12381(N, T) {
+    signal input in[N];
+    signal input ds;
+    signal output out;
+
+    out <== Poseidon2SpongeInternal(N, T, 0, 1)(in, ds);
+}
+
+/// Precomputation-enabled variant of `Poseidon2SpongeBls12381`.
+template Poseidon2SpongeBls12381WithPrecomputation(N, T) {
+    signal input in[N];
+    signal input ds;
+    signal output out;
+
+    out <== Poseidon2SpongeInternal(N, T, 1, 1)(in, ds);
+}
+
+/// * BLS12_381 1 for Poseidon2Bls12381, 0 for Poseidon2 (BN254)
+template Poseidon2SpongeInternal(N, T, PRECOMPUTATION, BLS12_381) {
     signal input in[N];
     signal input ds;
     signal output out;
@@ -153,6 +198,7 @@ template Poseidon2SpongeInternal(N, T, PRECOMPUTATION) {
     assert(T >= 2);
     assert(N >= 1);
     assert(PRECOMPUTATION <= 1);
+    assert(BLS12_381 <= 1);
 
     var permutations = (N + T - 2) \ (T-1);
     var states[permutations + 1][T];
@@ -172,7 +218,13 @@ template Poseidon2SpongeInternal(N, T, PRECOMPUTATION) {
             states[p][i] = states[p][i] + in[absorbed + i];
         }
         absorbed += remaining;
-        if (PRECOMPUTATION == 1) {
+        if (BLS12_381 == 1) {
+            if (PRECOMPUTATION == 1) {
+                states[p + 1] = TACEO_PRECOMPUTATION_Poseidon2Bls12381(T)(states[p]);
+            } else {
+                states[p + 1] = Poseidon2Bls12381(T)(states[p]);
+            }
+        } else if (PRECOMPUTATION == 1) {
             states[p + 1] = TACEO_PRECOMPUTATION_Poseidon2(T)(states[p]);
         } else {
             states[p + 1] = Poseidon2(T)(states[p]);

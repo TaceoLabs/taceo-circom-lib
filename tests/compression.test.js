@@ -42,3 +42,52 @@ describe("Compression kats", function () {
     });
   }
 });
+
+// Compression's domain separator for input length n.
+function compressionDs(n) {
+  const suffix = 0x323032352f313530302b506f7332n; // "2025/1500+Pos2"
+  return ((0x80000000n + BigInt(n)) * 2n ** 32n + 1n) * 256n ** 14n + suffix;
+}
+
+describe("Compression BLS12-381 kats", function () {
+  this.timeout(60000);
+
+  for (const t of STATE_SIZES) {
+    describe(`t=${t}`, function () {
+      const kats = require(`./kats/compression_bls12_381_t${t}.json`);
+
+      let circuit;
+      before(async () => {
+        circuit = await wasm(
+          path.join(__dirname, `circuits/compression_bls12_381_t${t}_test.circom`),
+          {
+            include: [
+              path.join(__dirname, "../circuits"),
+              path.join(__dirname, "../node_modules"),
+            ],
+            prime: "bls12381",
+          },
+        );
+        await circuit.loadConstraints();
+      });
+
+      kats.forEach((kat, i) => {
+        it(`kat${i}`, async () => {
+          const witness = await circuit.calculateWitness(
+            { q: kat.q.map(BigInt), alpha: BigInt(kat.alpha), ds: compressionDs(t) },
+            true,
+          );
+          await circuit.assertOut(witness, {
+            beta: BigInt(kat.beta),
+            gamma: BigInt(kat.gamma),
+            betaWithPrecomputation: BigInt(kat.beta),
+            gammaWithPrecomputation: BigInt(kat.gamma),
+            spongeOut: BigInt(kat.beta),
+            spongeOutWithPrecomputation: BigInt(kat.beta),
+          });
+          await circuit.checkConstraints(witness);
+        });
+      });
+    });
+  }
+});

@@ -12,6 +12,14 @@ template TACEO_PRECOMPUTATION_Poseidon2(T) {
     out <== Poseidon2(T)(in);
 }
 
+// TACEO_PRECOMPUTATION_Poseidon2 over BLS12-381.
+template TACEO_PRECOMPUTATION_Poseidon2Bls12381(T) {
+    signal input in[T];
+    signal output out[T];
+
+    out <== Poseidon2Bls12381(T)(in);
+}
+
 template TACEO_PRECOMPUTATION_Num2Bits(n) {
     signal input in;
     signal output out[n];
