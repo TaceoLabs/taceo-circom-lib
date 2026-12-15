@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.1](https://github.com/TaceoLabs/taceo-circom-lib/compare/v0.10.0...v0.10.1) (2026-12-15)
+
+
+### ⚡ Performance
+
+* reveal the public beta before UHF in compression to drop N - 1 MPC rounds ([cd02e80](https://github.com/TaceoLabs/taceo-circom-lib/commit/cd02e805b8a6fffb17c40caf0f8addd2478545e8))
+
 ## [0.10.0](https://github.com/TaceoLabs/taceo-circom-lib/compare/v0.9.0...v0.10.0) (2026-12-14)
 
 
