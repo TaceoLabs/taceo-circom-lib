@@ -1,6 +1,7 @@
 pragma circom 2.2.2;
 
 include "precomputations.circom";
+include "reveal.circom";
 
 // Public input compression via "hybrid compression" (https://eprint.iacr.org/2025/1500,
 // "Data Matching in Unequal Worlds and Applications to Smart Contracts").
@@ -123,7 +124,10 @@ template CompressionInternal(N, T, PRECOMPUTATION, BLS12_381) {
     var DS = ((2147483648 + N) * 4294967296 + 1) * (256 ** 14) + suffix;
 
     beta <== Poseidon2SpongeInternal(N, T, PRECOMPUTATION, BLS12_381)(q, DS);
-    gamma <== UHF(N)(alpha, beta, q);
+    // `beta` is public, so revealing it leaks nothing. A public seed makes each UHF Horner step a
+    // local multiplication, saving N - 1 MPC rounds. Outside MPC the reveal is a no-op (R1CS unchanged).
+    signal betaRevealed[1] <== TACEO_REVEAL(1)([beta]);
+    gamma <== UHF(N)(alpha, betaRevealed[0], q);
 }
 
 /// Universal hash function UHF(seed, x) = sum_i seed^i * x[i], evaluated via
