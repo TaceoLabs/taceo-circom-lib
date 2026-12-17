@@ -38,6 +38,30 @@ template BinaryMerkleRoot(MAX_DEPTH) {
     signal input depth;
     signal output out;
 
+    out <== BinaryMerkleRootInternal(MAX_DEPTH, 0)(leaf, indexBits, hashPath, depth);
+}
+
+/// `BinaryMerkleRoot` over BLS12-381 (--prime bls12381).
+template BinaryMerkleRootBls12381(MAX_DEPTH) {
+    signal input leaf;
+    signal input indexBits[MAX_DEPTH];
+    signal input hashPath[MAX_DEPTH];
+    signal input depth;
+    signal output out;
+
+    out <== BinaryMerkleRootInternal(MAX_DEPTH, 1)(leaf, indexBits, hashPath, depth);
+}
+
+/// * BLS12_381 1 for Poseidon2Bls12381, 0 for Poseidon2 (BN254)
+template BinaryMerkleRootInternal(MAX_DEPTH, BLS12_381) {
+    assert(BLS12_381 <= 1);
+
+    signal input leaf;
+    signal input indexBits[MAX_DEPTH];
+    signal input hashPath[MAX_DEPTH];
+    signal input depth;
+    signal output out;
+
     signal nodes[MAX_DEPTH + 1];
     nodes[0] <== leaf;
 
@@ -63,7 +87,12 @@ template BinaryMerkleRoot(MAX_DEPTH) {
         hashRight[i] <== pathHash - mul[i];
 
        // Compression mode
-        var poseidonResult[2] = TACEO_PRECOMPUTATION_Poseidon2(2)([hashLeft[i], hashRight[i]]);
+        var poseidonResult[2];
+        if (BLS12_381 == 1) {
+            poseidonResult = TACEO_PRECOMPUTATION_Poseidon2Bls12381(2)([hashLeft[i], hashRight[i]]);
+        } else {
+            poseidonResult = TACEO_PRECOMPUTATION_Poseidon2(2)([hashLeft[i], hashRight[i]]);
+        }
         nodes[i + 1] <== poseidonResult[0] + hashLeft[i];
     }
 

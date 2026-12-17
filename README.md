@@ -38,7 +38,8 @@ Within the library, circuits reference each other by bare filename (e.g. `poseid
 - `field_bitify.circom`: `FieldAliasCheck`, `FieldNum2Bits_strict`, `FieldBits2Num_strict`, `FieldCompConstant` and `FieldSign`, field-generic replacements for circomlib's templates, which hardcode BN254's 254 bits
 - `babyjubjub.circom`: BabyJubJub curve operations (curve/subgroup checks, scalar multiplication, ...)
 - `eddsa_poseidon2.circom`: EdDSA signature verification using Poseidon2
-- `binary_merkle_root.circom`: binary Merkle root from a membership proof (adapted from [zk-kit](https://github.com/zk-kit/zk-kit.circom), using Poseidon2 in compression mode), with dynamic depth up to `MAX_DEPTH` and enforcement that path bits (`indexBits`) beyond the depth are zero. There is no domain separation between tree layers; domain-separate leaves before passing them in (see the note in the circuit)
+- `binary_merkle_root.circom`: binary Merkle root from a membership proof (adapted from [zk-kit](https://github.com/zk-kit/zk-kit.circom), using Poseidon2 in compression mode), with dynamic depth up to `MAX_DEPTH` and enforcement that path bits (`indexBits`) beyond the depth are zero. There is no domain separation between tree layers; domain-separate leaves before passing them in (see the note in the circuit). `BinaryMerkleRootBls12381` is the same template over BLS12-381 (`--prime bls12381`)
+  Callers must constrain `depth` to `[0, MAX_DEPTH]` and each active `indexBits` entry to `0` or `1`.
 
 The `poseidon2`, `eddsa_poseidon2`, and `babyjubjub` circuits are pulled from the audited repository for [TACEO:OPRF](https://github.com/TaceoLabs/oprf-circom/).
 
@@ -52,7 +53,7 @@ circom your_circuit.circom --r1cs --wasm -l node_modules --prime bls12381
 
 Each template asserts at compile time that the circuit is compiled for its field, so using one with the wrong `--prime` fails instead of silently producing a different permutation. The BLS12-381 parameters are identical to the ones of the Rust [`poseidon2`](https://github.com/TaceoLabs/eddsa-babyjubjub/tree/main/poseidon2) crate.
 
-`compression.circom` and `precomputations.circom` have BLS12-381 variants (`CompressionBls12381`, `TACEO_PRECOMPUTATION_Poseidon2Bls12381`, ...), and `field_bitify.circom` works over any field. `binary_merkle_root.circom`, `eddsa_poseidon2.circom` and `babyjubjub.circom` are BN254-only.
+`compression.circom`, `precomputations.circom` and `binary_merkle_root.circom` have BLS12-381 variants (`CompressionBls12381`, `TACEO_PRECOMPUTATION_Poseidon2Bls12381`, `BinaryMerkleRootBls12381`, ...), and `field_bitify.circom` works over any field. `eddsa_poseidon2.circom` and `babyjubjub.circom` are BN254-only.
 
 ### MPC-proving
 
