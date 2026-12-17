@@ -9,7 +9,8 @@ circuits/poseidon2_constants_bls12_381.circom. Before writing anything, the
 permutation is self-checked against the kat0 vectors hardcoded in
 tests/poseidon2_t*.test.js and tests/poseidon2_bls12_381.test.js. Output goes
 to tests/kats/*.json; the BLS12-381 compression vectors go to
-compression_bls12_381_t*.json, and the absorption-boundary vectors for both
+compression_bls12_381_t*.json, the BLS12-381 Merkle vectors to
+binary_merkle_root_bls12_381.json, and the absorption-boundary vectors for both
 fields to compression_boundaries_*.json.
 
 Usage: python3 scripts/generate_kats.py
@@ -372,6 +373,26 @@ def main():
                 }
             )
         files[f"compression_bls12_381_t{t}.json"] = comp_kats
+
+    # BLS12-381 Merkle vectors continue the BLS12-381 stream after its
+    # compression draws, so the compression vectors stay unchanged.
+    def merkle_kat_bls(depth):
+        leaf = bls_rng.randrange(P_BLS)
+        index_bits = [bls_rng.randrange(2) for _ in range(depth)] + [0] * (
+            MERKLE_MAX_DEPTH - depth
+        )
+        hash_path = [bls_rng.randrange(P_BLS) for _ in range(MERKLE_MAX_DEPTH)]
+        return {
+            "leaf": hexstr(leaf),
+            "depth": depth,
+            "index_bits": index_bits,
+            "hash_path": [hexstr(x) for x in hash_path],
+            "out": hexstr(merkle_root(leaf, index_bits, hash_path, depth, consts_bls[2])),
+        }
+
+    files["binary_merkle_root_bls12_381.json"] = [
+        merkle_kat_bls(depth) for depth in MERKLE_DEPTHS for _ in range(KATS_PER_FILE)
+    ]
 
     # Absorption boundaries: input lengths 1, T - 1, 2(T - 1) and 2(T - 1) + 1
     # (prefixes of one input), the sponge with a random runtime domain
