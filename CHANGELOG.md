@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.11.0](https://github.com/TaceoLabs/taceo-circom-lib/compare/v0.10.0...v0.11.0) (2026-12-21)
+
+
+### ⛰️ Features
+
+* add BinaryMerkleRootBls12381 ([e911779](https://github.com/TaceoLabs/taceo-circom-lib/commit/e9117791ee26595d44919d9971719290d618a48f))
+
+
+### ⚡ Performance
+
+* reveal the public beta before UHF in compression to drop N - 1 MPC rounds ([cd02e80](https://github.com/TaceoLabs/taceo-circom-lib/commit/cd02e805b8a6fffb17c40caf0f8addd2478545e8))
+
 ## [0.10.0](https://github.com/TaceoLabs/taceo-circom-lib/compare/v0.9.0...v0.10.0) (2026-12-14)
 
 
